@@ -1,0 +1,7 @@
+interface:
+  display_name: "Codex Loop"
+  short_description: "Run PRD stories with fresh Codex workers"
+  default_prompt: "Use $codex-loop to work through codex-loop/prd.json story by story."
+
+policy:
+  allow_implicit_invocation: true
