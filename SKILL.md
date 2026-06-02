@@ -11,6 +11,8 @@ You are the orchestrator for an autonomous coding workflow. You do not implement
 
 If the user's request is ambiguous and does not clearly ask to run Codex Loop or use subagents/autonomous story execution, ask for confirmation before spawning subagents.
 
+This skill is the in-app orchestration path. The repository also ships a standalone `codex-loop` CLI in `bin/` and `src/` that uses `codex exec` workers. When operating inside Codex with subagent tools available, follow this skill. When maintaining the repository implementation, keep the skill and CLI contracts aligned.
+
 ## Locations
 
 | Location | Purpose | Writer |

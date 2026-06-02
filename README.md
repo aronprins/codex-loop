@@ -2,9 +2,14 @@
 
 > Hand Codex a PRD. Get a working feature back. One story per subagent, fresh context every time.
 
-Codex Loop is a [Codex](https://openai.com/codex/) skill for autonomous, story-by-story implementation. You write a `prd.json` listing the user stories you want shipped; Codex runs as the orchestrator, spawning a fresh Codex subagent for each story. Each subagent implements exactly one story, runs the right checks, commits the work, records durable learnings, and exits.
+Codex Loop is a [Codex](https://openai.com/codex/) workflow for autonomous, story-by-story implementation. You write a `prd.json` listing the user stories you want shipped; Codex runs as the orchestrator, starting a fresh worker for each story. Each worker implements exactly one story, runs the right checks, commits the work, records durable learnings, and exits.
 
-The runtime state of a run lives in `codex-loop/`. The skill code lives in `.codex/skills/codex-loop/` for project installs or `~/.codex/skills/codex-loop/` for global installs. There are no daemons and no external orchestrator.
+Codex Loop now runs in two modes:
+
+- **Codex skill mode**: install this repo under `.codex/skills/codex-loop/` or `~/.codex/skills/codex-loop/` and ask Codex to run the loop. The in-app orchestrator uses available subagent tooling.
+- **CLI mode**: install the package and run `codex-loop` from any git repo. The CLI uses `codex exec` as the fresh worker for each story.
+
+The runtime state of a run lives in `codex-loop/`. The skill source lives in `.codex/skills/codex-loop/` for project installs or `~/.codex/skills/codex-loop/` for global installs. The standalone CLI source lives in `src/` and `bin/`.
 
 ## Why
 
@@ -20,22 +25,23 @@ The result is a repeatable loop for feature work that can resume cleanly and doe
 
 ## Prerequisites
 
-- Codex with skills enabled
-- Codex subagent support available in the current environment
 - A git repository for the project you want Codex to modify
+- Codex installed and authenticated
+- For skill mode: Codex with skills enabled and subagent support available in the current environment
+- For CLI mode: Node.js 20+ and the `codex` CLI available on `PATH`
 - Recommended: a typecheck and/or test command
 - Recommended for UI stories: the Codex in-app Browser plugin, Playwright, or another browser automation tool
 
 ## Install
 
-**Per project:**
+**As a Codex skill, per project:**
 
 ```bash
 git clone https://github.com/aronprins/codex-loop.git .codex/skills/codex-loop
 mkdir -p codex-loop
 ```
 
-**Global:**
+**As a Codex skill, global:**
 
 ```bash
 git clone https://github.com/aronprins/codex-loop.git ~/.codex/skills/codex-loop
@@ -43,7 +49,22 @@ git clone https://github.com/aronprins/codex-loop.git ~/.codex/skills/codex-loop
 
 For global installs, create `codex-loop/prd.json` in each project where you want to run the loop.
 
+**As a CLI from this checkout:**
+
+```bash
+npm link
+codex-loop --help
+```
+
+**As a CLI from GitHub:**
+
+```bash
+npm install -g github:aronprins/codex-loop
+```
+
 ## Quick Start
+
+### Skill Mode
 
 1. Create `codex-loop/prd.json` at your project root. See [`prd.example.json`](./prd.example.json).
 2. Open Codex in that project.
@@ -55,6 +76,29 @@ For global installs, create `codex-loop/prd.json` in each project where you want
 4. Codex runs preflight, detects your stack, checks out the branch from `branchName`, and starts one subagent per story.
 5. When all stories pass, the run archives itself to `codex-loop/archive/YYYY-MM-DD-<branchName>-complete/` and Codex emits `<promise>COMPLETE</promise>`.
 
+### CLI Mode
+
+From the target project repo:
+
+```bash
+codex-loop init
+$EDITOR codex-loop/prd.json
+codex-loop preflight
+codex-loop run --yes
+```
+
+Useful CLI options:
+
+```bash
+codex-loop run --dry-run
+codex-loop run --max-stories 1
+codex-loop run --model gpt-5
+codex-loop run --sandbox workspace-write
+codex-loop validate --prd codex-loop/prd.json
+```
+
+The CLI invokes workers with `codex exec --cd <project>`. Use `--bypass-approvals` only in an externally sandboxed environment.
+
 ## How It Works
 
 ```mermaid
@@ -63,8 +107,8 @@ flowchart TD
     Read --> Preflight[Preflight git, stack, checks,<br/>browser tools, subagent support]
     Preflight --> Setup[Detect stack<br/>check out PRD branch]
     Setup --> Check{Any stories with<br/>passes: false?}
-    Check -->|Yes| Spawn[Spawn one Codex subagent<br/>for highest-priority story]
-    Spawn --> Work[Subagent:<br/>implement, test, update state,<br/>commit, return]
+    Check -->|Yes| Spawn[Start one fresh Codex worker<br/>for highest-priority story]
+    Spawn --> Work[Worker:<br/>implement, test, update state,<br/>commit, return]
     Work --> Verify{Orchestrator<br/>verifies commit and state}
     Verify -->|OK| Check
     Verify -->|Blocker| Stop([Stop and report])
@@ -72,12 +116,12 @@ flowchart TD
     Archive --> Done([Emit COMPLETE])
 ```
 
-Two roles, one Codex session:
+Two roles:
 
-- **Orchestrator**: reads the PRD, manages the branch, detects commands, spawns subagents, verifies results, archives finished runs. It does not implement application stories itself.
-- **Subagent**: one fresh worker per story. It reads the PRD and local guidance, implements one story, runs checks, updates state, commits, and returns.
+- **Orchestrator**: reads the PRD, manages the branch, detects commands, starts workers, verifies results, archives finished runs. It does not implement application stories itself.
+- **Worker**: one fresh Codex execution per story. It reads the PRD and local guidance, implements one story, runs checks, updates state, commits, and returns.
 
-Subagents run sequentially. Stories often touch overlapping files, and the PRD/progress log are shared state. Sequential execution keeps git and runtime state coherent.
+Workers run sequentially. Stories often touch overlapping files, and the PRD/progress log are shared state. Sequential execution keeps git and runtime state coherent.
 
 ## The PRD
 
@@ -127,6 +171,7 @@ Keep these locations distinct:
 | Location | What it is | Who writes to it |
 |---|---|---|
 | `.codex/skills/codex-loop/` | Skill code | Nobody during a run |
+| `bin/` and `src/` | Standalone CLI package | Maintainers of this repo |
 | `codex-loop/` | Runtime state: PRD, progress log, branch tracking, archive | Orchestrator and subagents |
 | `AGENTS.md` files in source tree | Per-module guidance auto-read by Codex | Subagents when they discover reusable patterns |
 
@@ -200,17 +245,23 @@ You can also gitignore `codex-loop/` entirely and treat it as personal runtime s
 **Why not just run one long Codex session?**
 Fresh subagents keep each story focused. The orchestrator only carries high-level state.
 
-**Why not run subagents in parallel?**
+**Why not run workers in parallel?**
 Stories frequently overlap in files and shared state. Sequential execution is slower but much more predictable.
 
 **Can I resume after stopping?**
 Yes. `codex-loop/prd.json` is the source of truth. Re-run the loop and Codex starts from the next pending story.
 
 **Does this work without Codex subagents?**
-No. Codex Loop is specifically an orchestrated subagent workflow. If subagents are unavailable, the skill should stop during preflight.
+Yes in CLI mode, because the standalone runner uses `codex exec` as the fresh worker mechanism. Skill mode still requires subagent tooling and should stop during preflight if subagents are unavailable.
+
+**What does the CLI verify after each worker?**
+It requires a new commit with subject `feat: [Story ID] - [Story Title]`, `passes: true` for that story in `codex-loop/prd.json`, a progress entry containing the story ID, and a clean working tree.
 
 ## Files
 
 - [`SKILL.md`](./SKILL.md) - orchestrator instructions
 - [`subagent-prompt.md`](./subagent-prompt.md) - worker prompt template
 - [`prd.example.json`](./prd.example.json) - sample PRD
+- [`bin/codex-loop.mjs`](./bin/codex-loop.mjs) - CLI entrypoint
+- [`src/codex-loop.mjs`](./src/codex-loop.mjs) - CLI implementation
+- [`test/codex-loop.test.mjs`](./test/codex-loop.test.mjs) - Node test suite
