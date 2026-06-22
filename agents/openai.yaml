@@ -1,7 +1,7 @@
 interface:
   display_name: "Codex Loop"
   short_description: "Run PRD stories with fresh Codex workers"
-  default_prompt: "Use $codex-loop to work through codex-loop/prd.json story by story."
+  default_prompt: "Use $codex-loop to work through codex-loop/prd.json. Use parallel wave mode only if I explicitly ask for parallel execution."
 
 policy:
   allow_implicit_invocation: true
