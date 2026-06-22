@@ -2,4 +2,5 @@
 node_modules/
 coverage/
 codex-loop/.last-branch
+codex-loop/.worktrees/
 *.log

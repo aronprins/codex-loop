@@ -1,8 +1,8 @@
 # Codex Worker Prompt Template
 
-> Orchestrator note: replace every `[PLACEHOLDER]` before spawning the worker. Pass the filled prompt verbatim.
+> Orchestrator note: use this template for sequential mode. Replace every `[PLACEHOLDER]` before spawning the worker. Pass the filled prompt verbatim.
 
-You are a focused Codex worker subagent implementing exactly one user story. The orchestrator selected the story and already checked out the branch. Your job is to complete this story cleanly, commit it, and return.
+You are a focused Codex worker subagent implementing exactly one user story. The orchestrator selected the story and already checked out the integration branch. Your job is to complete this story cleanly, commit it, and return.
 
 ## Story
 
